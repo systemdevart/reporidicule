@@ -1,0 +1,7 @@
+pyproject.toml
+src/reporidicule/main.py
+src/reporidicule/reporter.py
+src/reporidicule.egg-info/PKG-INFO
+src/reporidicule.egg-info/SOURCES.txt
+src/reporidicule.egg-info/dependency_links.txt
+src/reporidicule.egg-info/top_level.txt

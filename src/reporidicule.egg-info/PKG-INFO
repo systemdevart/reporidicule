@@ -1,5 +1,0 @@
-Metadata-Version: 2.4
-Name: reporidicule
-Version: 0.1.0
-Summary: A Python library that mines Git repositories for amusing commit messages, unusual code patterns, and quirky development statistics to bring humor to your codebase analysis.
-Author-email: Dmitry Chebakov <dmitry@chebakov.me>

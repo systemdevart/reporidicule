@@ -6,6 +6,8 @@ import datetime as dt
 import collections
 import statistics
 import logging
+import tempfile
+from urllib.parse import urlparse
 from typing import Dict, List, Tuple, Union, Any
 
 import git
@@ -26,11 +28,13 @@ class RepoRidicule:
         self,
         repo_path: Union[str, pathlib.Path] = "/home/literategoggles/data/share/v2v",
     ):
-        self.repo_path = pathlib.Path(repo_path)
+        self._temp_dir = None
+        self.repo_identifier = str(repo_path)
+        self.repo, self.repo_path = self._load_repository(repo_path)
+
         self.ml_path = self.repo_path / "ml"
         self.frontend_path = self.repo_path / "web"
         self.backend_path = self.repo_path / "backend"
-        self.repo = git.Repo(self.repo_path)
 
         logger.info("Counting total commits and unique contributors...")
         self.total_commits = sum(1 for _ in self.repo.iter_commits("--all"))
@@ -43,6 +47,42 @@ class RepoRidicule:
         logger.info(
             f"Found {self.total_commits} commits from {self.total_contributors} contributors"
         )
+
+    @staticmethod
+    def _is_http_url(value: Union[str, pathlib.Path]) -> bool:
+        """Return True when the provided repository reference is an HTTP(S) URL."""
+
+        if not isinstance(value, str):
+            return False
+
+        parsed = urlparse(value)
+        return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+    def _load_repository(
+        self, repo_reference: Union[str, pathlib.Path]
+    ) -> Tuple[git.Repo, pathlib.Path]:
+        """Open a local path or clone when the reference is a URL."""
+
+        if self._is_http_url(repo_reference):
+            self._temp_dir = tempfile.TemporaryDirectory()
+            clone_root = pathlib.Path(self._temp_dir.name)
+            clone_path = clone_root / "repo"
+            logger.info(
+                "Cloning repository from %s into temporary directory %s",
+                repo_reference,
+                clone_path,
+            )
+            repo = git.Repo.clone_from(repo_reference, clone_path)
+            self.repo_identifier = repo_reference
+            return repo, clone_path
+
+        repo_path = pathlib.Path(repo_reference).expanduser().resolve()
+        if not repo_path.exists():
+            raise FileNotFoundError(f"Repository path '{repo_path}' does not exist")
+
+        repo = git.Repo(repo_path)
+        self.repo_identifier = str(repo_path)
+        return repo, repo_path
 
     def weekend_warriors(self) -> Dict[str, Any]:
         """Calculate percentage of commits made on weekends and who makes them.
@@ -476,7 +516,7 @@ class RepoRidicule:
         logger.info("Starting full repository analysis...")
 
         results = {
-            "repo_path": str(self.repo_path),
+            "repo_path": self.repo_identifier,
             "total_commits": self.total_commits,
             "total_contributors": self.total_contributors,
             "weekend_warriors": self.weekend_warriors(),
@@ -507,7 +547,7 @@ def main():
         "--repo",
         "-r",
         default="/home/literategoggles/data/share/v2v",
-        help="Path to the git repository",
+        help="Path or HTTP(S) URL to the git repository",
     )
     parser.add_argument("--output", "-o", help="Output JSON file for results")
     parser.add_argument(
@@ -537,7 +577,7 @@ def main():
             logger.info(f"Running single analysis: {args.analysis}")
             results = {args.analysis: getattr(analyzer, args.analysis)()}
             # Add repository metadata
-            results["repo_path"] = str(analyzer.repo_path)
+            results["repo_path"] = analyzer.repo_identifier
             results["total_commits"] = analyzer.total_commits
             results["total_contributors"] = analyzer.total_contributors
         else:

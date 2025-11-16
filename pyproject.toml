@@ -9,3 +9,7 @@ description = "A Python library that mines Git repositories for amusing commit m
 authors = [
     {name = "Dmitry Chebakov", email = "dmitry@chebakov.me"}
 ]
+dependencies = [
+    "emoji>=2.15.0",
+    "GitPython"
+]
